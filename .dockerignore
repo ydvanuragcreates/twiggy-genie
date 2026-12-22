@@ -1,0 +1,15 @@
+# Only backend/ and data/raw are needed by backend/Dockerfile.
+**/.env
+**/.env.*
+!**/.env.example
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/node_modules
+**/.next
+.git
+frontend
+eval
+docs
+infra
+backend/tests

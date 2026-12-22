@@ -1,0 +1,37 @@
+# Render Blueprint for the Twiggy backend (REST API + /mcp + Genie).
+# Render dashboard -> New -> Blueprint -> pick this repository.
+# Values marked `sync: false` are asked for once in the dashboard and never stored in git.
+services:
+  - type: web
+    name: twiggy-genie-api
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    region: singapore
+    plan: free
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      # Neon connection string (the direct one, not "-pooler"). postgresql://...?sslmode=require is fine.
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      # Genie's model: any OpenAI-compatible API.
+      - key: LLM_BASE_URL
+        value: https://api.openai.com/v1
+      - key: LLM_MODEL
+        value: gpt-5.4-mini
+      - key: LLM_API_KEY
+        sync: false
+      # The deployed web app's origin, e.g. https://twiggy-genie.vercel.app
+      - key: CORS_ORIGINS
+        sync: false
+      # Challenge evaluation: POST /api/eval/token is enabled (rate-limited per IP).
+      - key: EVAL_MODE
+        value: "true"
+      - key: ENFORCE_OPEN_HOURS
+        value: "false"
+      - key: CHAT_RATE_LIMIT_PER_MINUTE
+        value: "20"
+      # RENDER_EXTERNAL_HOSTNAME is set by Render and added to the MCP host allow-list automatically.

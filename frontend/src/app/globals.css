@@ -1,0 +1,121 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-jakarta);
+  --font-display: var(--font-jakarta);
+  --font-mono: var(--font-geist-mono);
+}
+
+@theme {
+  /* Saffron orange: the brand colour. */
+  --color-brand-50: #fff4ec;
+  --color-brand-100: #ffe4d1;
+  --color-brand-200: #ffc6a1;
+  --color-brand-300: #ffa066;
+  --color-brand-400: #ff7f33;
+  --color-brand-500: #ff6a13;
+  --color-brand-600: #ec5500;
+  --color-brand-700: #c24402;
+  --color-brand-800: #9a370a;
+  --color-brand-900: #7c300c;
+
+  /* Warm neutrals: an off-white app background, white surfaces, charcoal text. */
+  --color-ink: #1f1b16;
+  --color-muted: #6f675d;
+  --color-line: #ebe4da;
+  --color-canvas: #f8f5f0;
+  --color-surface: #ffffff;
+
+  /* Older class names resolve to the same warm neutrals. */
+  --color-cream-50: #fffdfa;
+  --color-cream-100: #f8f5f0;
+  --color-cream-200: #f0ebe3;
+  --color-cream-300: #e4ddd2;
+
+  /* Soft status colours. */
+  --color-success: #1f8a4c;
+  --color-warning: #b86e00;
+
+  --shadow-card: 0 1px 2px rgb(40 28 12 / 0.04), 0 2px 8px rgb(40 28 12 / 0.04);
+  --shadow-lift: 0 2px 6px rgb(40 28 12 / 0.06), 0 12px 28px rgb(40 28 12 / 0.08);
+
+  --animate-spin-slow: spin 7s linear infinite;
+  --animate-toast: toast 0.22s ease-out both;
+  @keyframes toast {
+    from {
+      opacity: 0;
+      transform: translateY(8px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  --animate-shimmer: shimmer 1.4s linear infinite;
+  @keyframes shimmer {
+    from {
+      background-position: -200% 0;
+    }
+    to {
+      background-position: 200% 0;
+    }
+  }
+  --animate-rise: rise 0.3s ease-out both;
+  --animate-pulse-dot: pulse-dot 1.2s ease-in-out infinite;
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes pulse-dot {
+    0%,
+    100% {
+      opacity: 0.25;
+      transform: translateY(0);
+    }
+    50% {
+      opacity: 1;
+      transform: translateY(-2px);
+    }
+  }
+}
+
+:root {
+  color-scheme: light;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #d6d8de transparent;
+}
+
+/* Loading skeleton blocks. */
+.skeleton {
+  background: linear-gradient(90deg, #efe9e0 0%, #f7f3ed 50%, #efe9e0 100%);
+  background-size: 200% 100%;
+  animation: var(--animate-shimmer);
+}
+
+/* Horizontal carousels: no visible scrollbar (they scroll by swipe, wheel or the arrows). */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
