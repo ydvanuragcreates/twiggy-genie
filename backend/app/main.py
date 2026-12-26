@@ -59,6 +59,8 @@ def create_app(
     app.state.eval_limiter = SlidingWindowLimiter(settings.eval_rate_limit_per_minute)
     app.state.chat_limiter = SlidingWindowLimiter(settings.chat_rate_limit_per_minute)
 
+    # Origins are public; logging them makes a CORS misconfiguration visible in the platform's logs.
+    print(f"CORS allowed origins: {settings.cors_origins}", flush=True)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,

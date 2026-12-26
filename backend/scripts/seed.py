@@ -10,15 +10,18 @@ import argparse
 import asyncio
 from pathlib import Path
 
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+
 from app.core.config import get_settings
-from app.db.session import get_engine, get_sessionmaker
 from app.seed.catalogue import seed_catalogue
 
 
 async def main(dataset_dir: Path) -> int:
-    async with get_sessionmaker()() as session, session.begin():
+    # Bulk upsert in one transaction: use the direct connection when one is configured.
+    engine = create_async_engine(get_settings().migration_database_url)
+    async with AsyncSession(engine) as session, session.begin():
         counts = await seed_catalogue(session, dataset_dir)
-    await get_engine().dispose()
+    await engine.dispose()
     print(f"Seeded from {dataset_dir}: {counts['restaurants']} restaurants, {counts['dishes']} dishes")
     return 0
 

@@ -24,7 +24,7 @@ target_metadata = Base.metadata
 # The URL comes from the environment (or from a caller such as the test suite via
 # config.attributes["database_url"]), never from alembic.ini.
 config.set_main_option(
-    "sqlalchemy.url", config.attributes.get("database_url") or get_settings().database_url
+    "sqlalchemy.url", config.attributes.get("database_url") or get_settings().migration_database_url
 )
 
 # other values from the config, defined by the needs of env.py,

@@ -27,3 +27,4 @@ Thumbs.db
 
 # Evaluation scratch output (committed results live in eval/results/)
 eval/.cache/
+.neon

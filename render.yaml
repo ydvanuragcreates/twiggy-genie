@@ -12,8 +12,11 @@ services:
     healthCheckPath: /health
     autoDeploy: true
     envVars:
-      # Neon connection string (the direct one, not "-pooler"). postgresql://...?sslmode=require is fine.
+      # Neon: DATABASE_URL is the pooled string (the app's queries), DATABASE_URL_UNPOOLED the
+      # direct one (migrations and the catalogue seed). Both as Neon gives them (postgresql://...?sslmode=require).
       - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_URL_UNPOOLED
         sync: false
       - key: JWT_SECRET
         generateValue: true

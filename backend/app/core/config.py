@@ -6,7 +6,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from pathlib import Path
 from typing import Annotated
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, ValidationInfo
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=BACKEND_DIR / ".env", extra="ignore")
 
     database_url: str
+    # Neon (and similar) hand out a pooled URL (DATABASE_URL) and a direct one. The direct URL,
+    # when set, is used for migrations and the catalogue seed; the app itself uses DATABASE_URL.
+    database_url_unpooled: str | None = None
     test_database_url: str | None = None
 
     dataset_dir: Path = BACKEND_DIR.parent / "data" / "raw"
@@ -90,10 +93,17 @@ class Settings(BaseSettings):
     # Browser Origins allowed to call /mcp. Desktop clients (Claude Desktop, Cursor) send none.
     mcp_allowed_origins: Annotated[list[str], NoDecode] = ["http://localhost:*", "http://127.0.0.1:*"]
 
-    @field_validator("database_url", "test_database_url", mode="before")
+    @field_validator("database_url", "database_url_unpooled", "test_database_url", mode="before")
     @classmethod
     def _asyncpg_url(cls, v: object) -> object:
-        return normalize_database_url(v) if isinstance(v, str) and v else v
+        if v == "":
+            return None
+        return normalize_database_url(v) if isinstance(v, str) else v
+
+    @property
+    def migration_database_url(self) -> str:
+        """Direct connection for schema changes and bulk seeding (falls back to DATABASE_URL)."""
+        return self.database_url_unpooled or self.database_url
 
     @field_validator("mcp_allowed_hosts", mode="after")
     @classmethod
@@ -120,14 +130,25 @@ class Settings(BaseSettings):
     @classmethod
     def _split_origins(cls, v: object) -> object:
         # Accept a comma-separated env value: CORS_ORIGINS=https://a.app,https://b.app
+        # Forgiving about what people paste into dashboards: a JSON-style list, quotes, spaces
+        # and a trailing slash are removed (a browser's Origin header never has one).
         if isinstance(v, str):
-            return [o.strip() for o in v.split(",") if o.strip()]
+            v = v.strip().removeprefix("[").removesuffix("]").split(",")
+        if isinstance(v, list):
+            cleaned = [str(o).strip().strip("'\"").strip() for o in v]
+            return [o.rstrip("/") if o.startswith("http") else o for o in cleaned if o]
         return v
 
-    @field_validator("eval_api_key", "llm_api_key", "agent_mcp_url", mode="before")
+    @field_validator("eval_api_key", "llm_api_key", "agent_mcp_url", "llm_base_url", "llm_model", mode="before")
     @classmethod
-    def _empty_key_is_none(cls, v: object) -> object:
-        return None if v == "" else v
+    def _empty_key_is_none(cls, v: object, info: ValidationInfo) -> object:
+        # Values pasted into a dashboard often carry a trailing newline, spaces or quotes. In an
+        # API key that makes an illegal HTTP header, which surfaces only as "Connection error".
+        if isinstance(v, str):
+            v = v.strip().strip("'\"").strip()
+        if v == "":
+            return cls.model_fields[info.field_name].default  # blank: the default (None for keys)
+        return v
 
 
 def normalize_database_url(url: str) -> str:

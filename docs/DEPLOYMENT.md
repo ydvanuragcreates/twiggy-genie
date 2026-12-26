@@ -15,17 +15,31 @@ There are no manual migration or seed steps.
 
 ## 1. Database (Neon)
 
-1. Create a project at [neon.tech](https://neon.tech). The region closest to India is AWS Singapore.
-2. Copy the **direct** connection string, not the one whose host contains `-pooler`:
-   `postgresql://<user>:<password>@<host>.neon.tech/neondb?sslmode=require&channel_binding=require`.
-   The backend accepts this format as it is. It converts the URL for asyncpg, keeps TLS, and drops
-   `channel_binding`. The pooled endpoint doesn't work with asyncpg's prepared statements.
+The project is linked to this repo with the Neon CLI (`neon init`, `neon deploy`). `neon.ts`
+declares Postgres only, and `.neon` and `.env.local` (git-ignored) hold the link and the variables.
+`.env.local` contains:
+
+- `DATABASE_URL`: the **pooled** connection string. The app's queries use it.
+- `DATABASE_URL_UNPOOLED`: the **direct** connection string. Migrations and the catalogue seed use it.
+
+The backend accepts both as Neon gives them (`postgresql://…?sslmode=require&channel_binding=require`).
+It converts them for asyncpg, keeps TLS, and drops `channel_binding`. Through Neon's pooler, the app
+handled 40 parallel requests and a concurrent `place_order` race without errors.
+
+To work against Neon from this machine (for example, to migrate by hand):
+
+```bash
+cd backend
+uv run --env-file ../.env.local alembic upgrade head
+uv run --env-file ../.env.local python -m scripts.seed
+```
 
 ## 2. Backend (Render)
 
 1. Render dashboard → **New → Blueprint** → choose this GitHub repository. Render reads `render.yaml`.
 2. Fill in the values it asks for:
-   - `DATABASE_URL`: the Neon string from step 1.
+   - `DATABASE_URL` and `DATABASE_URL_UNPOOLED`: the two values from `.env.local` (Neon console →
+     Connect shows the same strings, pooled and direct).
    - `LLM_API_KEY`: the key for `LLM_BASE_URL`, which defaults to OpenAI with `gpt-5.4-mini`. Without it,
      everything except Genie's chat works; chat answers `llm_not_configured`.
    - `CORS_ORIGINS`: the web app's URL, e.g. `https://twiggy-genie.vercel.app`. If you don't know it
@@ -64,6 +78,20 @@ In a browser, sign up on the Vercel URL, ask Genie for something, and place an o
 
 To connect Claude Desktop, Cursor, Claude Code or MCP Inspector to
 `https://<service>.onrender.com/mcp`, see [MCP_CLIENTS.md](MCP_CLIENTS.md).
+
+## Checked against Neon (2026-12-26)
+
+These checks ran with the backend on this machine, using Neon's pooled URL and the direct one for migrations:
+
+| Check | Result |
+|---|---|
+| `alembic upgrade head` (direct URL) | 3 migrations applied (head `f06ba4c49bab`) |
+| `scripts.seed` (direct URL) | 120 restaurants, 3,000 dishes |
+| `scripts.mcp_smoke` (app on the pooled URL) | All 14 checks passed |
+| REST signup → login → profile update | 201 / 200 / 200 |
+| 40 parallel REST reads through the pooler | All 200 (16 s from India to Singapore) |
+| 5 concurrent `place_order` calls with one confirmation id | Exactly 1 order |
+| Rows read back over the direct URL | Profile, order (`PLACED`, ₹686) and the used confirmation token present |
 
 ## Checked locally before deploying
 
