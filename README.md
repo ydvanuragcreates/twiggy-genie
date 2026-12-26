@@ -27,10 +27,22 @@ Hosting: Vercel (web app), a Render Docker service in Singapore (backend and MCP
 PostgreSQL in Singapore. With the database next to the backend, a Genie chat turn takes about 3–5 s
 on the live site.
 
+## Demo login
+
+| | |
+|---|---|
+| Email | `demo@twiggygenie.example.com` |
+| Password | `TwiggyDemo2026` |
+| Profile | Demo User · vegetarian · allergic to peanuts · Bengaluru, 12 MG Road · usual budget ₹500 |
+
+The demo account is shared, so its cart and orders may contain what others left there. For a clean
+start, sign up with any email (no verification needed). Orders are simulated: nothing is delivered
+or charged.
+
 ## Try it in two minutes
 
-**In the browser:** open the web app, sign up, pick your diet and allergies, and type
-"I want a crispy dosa". Then try "add the first one", "make it two", "place the order" and "yes".
+**In the browser:** open the web app, log in with the demo account (or sign up and pick your diet and
+allergies), and type "I want a crispy dosa". Then try "add the first one", "make it two", "place the order" and "yes".
 Genie's activity panel shows every tool it called, with its result.
 
 **With an MCP client:** get a token for a test user, then list and call the tools:
