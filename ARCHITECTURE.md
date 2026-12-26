@@ -1,6 +1,6 @@
 # Twiggy Genie: Architecture
 
-Status: **Phases 1–10 done** (dataset analysis, schema, migrations, seed, authentication, commerce REST API, MCP server, external-client verification, Genie agent, guardrails, web app, evaluation), plus the G1–G3 good-to-haves and voice, Hinglish and time-of-day bonuses. Later sections
+Status: **Phases 1–11 done** (deployed: Vercel, Render and Neon, see docs/DEPLOYMENT.md) (dataset analysis, schema, migrations, seed, authentication, commerce REST API, MCP server, external-client verification, Genie agent, guardrails, web app, evaluation), plus the G1–G3 good-to-haves and voice, Hinglish and time-of-day bonuses. Later sections
 are the agreed design and will be filled in as each phase lands.
 
 ## Components
@@ -221,7 +221,7 @@ treat descriptions as untrusted. The rules themselves are enforced in the servic
 
 ## Genie agent (Phase 7)
 
-Code: `app/agent/`. Built with LangGraph 1.3 + LangChain (`ChatOpenAI` pointed at OpenRouter; any
+Code: `app/agent/`. Built with LangGraph 1.3 + LangChain (`ChatOpenAI`; the deployment uses OpenAI's `gpt-5.4-mini`, and any
 OpenAI-compatible provider works through `LLM_BASE_URL`, `LLM_MODEL` and `LLM_API_KEY`).
 
 ```

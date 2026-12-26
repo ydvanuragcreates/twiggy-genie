@@ -2,7 +2,7 @@
 
 The Twiggy MCP server is a **remote** server:
 
-- **Endpoint:** `https://<backend-host>/mcp` (locally `http://localhost:8000/mcp`)
+- **Endpoint:** `https://twiggy-genie-api-3tpd.onrender.com/mcp` (the live deployment; locally `http://localhost:8000/mcp`)
 - **Transport:** Streamable HTTP
 - **Auth:** `Authorization: Bearer <token>` header on every request
 
@@ -13,11 +13,11 @@ Each token belongs to one user. Every tool acts only on that user's profile, car
 **Normal account.** Sign up once, then log in whenever the token expires (24 h):
 
 ```bash
-curl -X POST https://<backend-host>/api/auth/signup -H 'Content-Type: application/json' \
+curl -X POST https://twiggy-genie-api-3tpd.onrender.com/api/auth/signup -H 'Content-Type: application/json' \
   -d '{"email":"you@example.com","password":"at-least-8-chars",
        "profile":{"diet":"veg","allergens":["peanuts"],"city":"Bengaluru","default_budget":500}}'
 
-curl -X POST https://<backend-host>/api/auth/login -H 'Content-Type: application/json' \
+curl -X POST https://twiggy-genie-api-3tpd.onrender.com/api/auth/login -H 'Content-Type: application/json' \
   -d '{"email":"you@example.com","password":"at-least-8-chars"}'
 # -> {"access_token": "<token>", "expires_in": 86400, ...}
 ```
@@ -25,7 +25,7 @@ curl -X POST https://<backend-host>/api/auth/login -H 'Content-Type: application
 **Evaluation user.** Creates a fresh user with the given profile; the token lasts 6 h:
 
 ```bash
-curl -X POST https://<backend-host>/api/eval/token -H 'Content-Type: application/json' \
+curl -X POST https://twiggy-genie-api-3tpd.onrender.com/api/eval/token -H 'Content-Type: application/json' \
   -d '{"diet":"veg","allergens":["peanuts"],"city":"Bengaluru","budget":500}'
 # -> {"token": "<token>"}
 ```
@@ -35,16 +35,16 @@ Diet and allergens come from the profile and are enforced on every tool call. To
 
 ## 2. Configure a client
 
-Replace `<backend-host>` and `<token>` below. Locally, use `http://localhost:8000/mcp`.
+Replace `<token>` below. Locally, use `http://localhost:8000/mcp` instead of the live URL.
 
 ### MCP Inspector
 
 ```bash
 # Scriptable CLI
-npx -y @modelcontextprotocol/inspector --cli https://<backend-host>/mcp --transport http \
+npx -y @modelcontextprotocol/inspector --cli https://twiggy-genie-api-3tpd.onrender.com/mcp --transport http \
   --header "Authorization: Bearer <token>" --method tools/list
 
-npx -y @modelcontextprotocol/inspector --cli https://<backend-host>/mcp --transport http \
+npx -y @modelcontextprotocol/inspector --cli https://twiggy-genie-api-3tpd.onrender.com/mcp --transport http \
   --header "Authorization: Bearer <token>" \
   --method tools/call --tool-name search_restaurants --tool-arg min_spice=3 max_price=300
 
@@ -53,7 +53,7 @@ npx -y @modelcontextprotocol/inspector
 ```
 
 In the web UI:
-1. Set **Transport Type** to *Streamable HTTP* and **URL** to `https://<backend-host>/mcp`.
+1. Set **Transport Type** to *Streamable HTTP* and **URL** to `https://twiggy-genie-api-3tpd.onrender.com/mcp`.
 2. Under authentication or custom headers, add `Authorization: Bearer <token>`.
 3. Click **Connect**.
 
@@ -69,7 +69,7 @@ Open *Settings → Developer → Edit Config* (`claude_desktop_config.json`) and
     "twiggy": {
       "command": "npx",
       "args": [
-        "-y", "mcp-remote", "https://<backend-host>/mcp",
+        "-y", "mcp-remote", "https://twiggy-genie-api-3tpd.onrender.com/mcp",
         "--transport", "http-only",
         "--header", "Authorization:${TWIGGY_AUTH}"
       ],
@@ -94,7 +94,7 @@ Cursor supports remote servers with headers natively. In `~/.cursor/mcp.json` (g
 {
   "mcpServers": {
     "twiggy": {
-      "url": "https://<backend-host>/mcp",
+      "url": "https://twiggy-genie-api-3tpd.onrender.com/mcp",
       "headers": { "Authorization": "Bearer <token>" }
     }
   }
@@ -104,7 +104,7 @@ Cursor supports remote servers with headers natively. In `~/.cursor/mcp.json` (g
 ### Claude Code
 
 ```bash
-claude mcp add --transport http twiggy https://<backend-host>/mcp \
+claude mcp add --transport http twiggy https://twiggy-genie-api-3tpd.onrender.com/mcp \
   --header "Authorization: Bearer <token>"
 ```
 
@@ -128,8 +128,8 @@ From `backend/`, this runs the full flow (auth required, 8 tools, refusals, orde
 with the official MCP client over HTTP:
 
 ```bash
-uv run python -m scripts.mcp_smoke --base-url https://<backend-host>            # mints an eval token
-uv run python -m scripts.mcp_smoke --base-url https://<backend-host> --token <token>
+uv run python -m scripts.mcp_smoke --base-url https://twiggy-genie-api-3tpd.onrender.com            # mints an eval token
+uv run python -m scripts.mcp_smoke --base-url https://twiggy-genie-api-3tpd.onrender.com --token <token>
 ```
 
 ### What a client can rely on

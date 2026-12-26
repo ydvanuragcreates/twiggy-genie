@@ -7,7 +7,16 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the design, [docs/DATASET.md](docs/DA
 [docs/MCP_CLIENTS.md](docs/MCP_CLIENTS.md) to connect an MCP client, and
 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) to deploy (Render + Neon + Vercel).
 
-**Live deployment:** not yet. The URLs will be listed here once deployed and verified.
+**Live deployment** (verified 26 Dec 2026):
+
+| | URL |
+|---|---|
+| Web app | https://twiggy-genie-three-iota.vercel.app |
+| Backend API | https://twiggy-genie-api-3tpd.onrender.com (`/health`, `/docs`) |
+| MCP server | https://twiggy-genie-api-3tpd.onrender.com/mcp (bearer token, see below) |
+| Eval tokens | `POST https://twiggy-genie-api-3tpd.onrender.com/api/eval/token` |
+
+Hosting: Vercel (web), Render Docker service in Singapore (backend + MCP), Neon Postgres in Singapore.
 
 ## Local setup
 
@@ -123,7 +132,7 @@ Genie talks to any OpenAI-compatible chat API. Set these in `backend/.env`:
 | Provider | `LLM_BASE_URL` | `LLM_API_KEY` | `LLM_MODEL` |
 |---|---|---|---|
 | OpenRouter (the default base URL) | `https://openrouter.ai/api/v1` | `sk-or-...` | e.g. `anthropic/claude-sonnet-5.5` (default) |
-| OpenAI (used for the evaluation below) | `https://api.openai.com/v1` | `sk-...` | e.g. `gpt-5.4-mini` |
+| OpenAI (used for the evaluation below and the live deployment) | `https://api.openai.com/v1` | `sk-...` | e.g. `gpt-5.4-mini` |
 | Local Ollama (dev only; small models are unreliable at tool calling) | `http://localhost:11434/v1` | any text | e.g. `qwen2.5:3b` |
 
 Genie is a LangGraph agent that orders through the same MCP tools as external clients (see ARCHITECTURE.md).
@@ -298,7 +307,7 @@ check failed WF04 and WF05.
 
 ```bash
 cd backend
-uv run pytest       # 416 tests; needs the Postgres test DB from docker compose
+uv run pytest       # 428 tests; needs the Postgres test DB from docker compose
 ```
 
 Agent tests run the real API, MCP server and database with a scripted LLM in place of the model:

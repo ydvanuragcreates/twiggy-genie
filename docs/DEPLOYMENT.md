@@ -89,9 +89,22 @@ These checks ran with the backend on this machine, using Neon's pooled URL and t
 | `scripts.seed` (direct URL) | 120 restaurants, 3,000 dishes |
 | `scripts.mcp_smoke` (app on the pooled URL) | All 14 checks passed |
 | REST signup → login → profile update | 201 / 200 / 200 |
-| 40 parallel REST reads through the pooler | All 200 (16 s from India to Singapore) |
+| 40 parallel REST reads through the pooler | All 200 (16 s from India to the first, US-hosted project) |
 | 5 concurrent `place_order` calls with one confirmation id | Exactly 1 order |
 | Rows read back over the direct URL | Profile, order (`PLACED`, ₹686) and the used confirmation token present |
+
+## Region: keep the database next to the backend
+
+The first Neon project was in `aws-us-east-2` (Ohio) while Render runs in Singapore, so every query
+crossed the Pacific (about 230 ms a round trip). On the live server a cart read took 3–5 s and a chat
+turn about 25 s. The database was moved to a new Neon project in `aws-ap-southeast-1` (Singapore),
+migrated and seeded with the same commands. Measured on the live server afterwards (26 Dec 2026):
+
+| | US database | Singapore database |
+|---|---|---|
+| `GET /api/cart` | 3–5 s | 0.13–0.19 s |
+| `GET /api/restaurants` | about 3 s | about 0.2 s |
+| One Genie chat turn | about 25 s | 3–5 s |
 
 ## Checked locally before deploying
 
