@@ -4,6 +4,8 @@ import pytest
 
 from app.agent.dialogue import (
     Dialogue,
+    DishRef,
+    align_list_to_reply,
     Phase,
     brief,
     constraints_from,
@@ -178,3 +180,43 @@ def test_brief_never_says_place_without_a_yes():
         it = interpret(reply)
         text = brief(d, derive_phase(d, previews, False), it, resolve(d, it), constraints_from([reply], None), previews, True)
         assert "Call place_order" not in text, reply
+
+
+def _shown(d: Dialogue, *dishes: DishRef) -> None:
+    d.shown = list(dishes)
+    d.last_list = [x.dish_id for x in dishes]
+
+
+def test_first_one_means_the_first_dish_the_reply_showed():
+    # Seen live: search results came grouped by restaurant, the reply sorted them by price,
+    # and "add the first one" added the search's first dish, not the reply's.
+    d = Dialogue()
+    _shown(
+        d,
+        DishRef("D0018", "Masala Dosa (Combo)", 343, "R001", "Chaat Hub 1"),
+        DishRef("D0020", "Masala Dosa (Combo)", 286, "R001", "Chaat Hub 1"),
+        DishRef("D0850", "Masala Dosa (Large)", 272, "R085", "Sweet Corner 85"),
+    )
+    reply = (
+        "- **Masala Dosa (Large)** · Sweet Corner 85 · ₹272\n"
+        "- **Masala Dosa (Combo)** · Chaat Hub 1 · ₹286\n"
+        "- **Masala Dosa (Combo)** · Chaat Hub 1 · ₹343\n\nWant me to add one of these?"
+    )
+    assert align_list_to_reply(d, reply)
+    assert d.last_list == ["D0850", "D0020", "D0018"]
+    assert resolve(d, interpret("add the first one")).target == "D0850"
+    assert resolve(d, interpret("the second one")).target == "D0020"
+
+
+def test_reply_naming_no_dish_keeps_the_list():
+    d = Dialogue()
+    _shown(d, DishRef("D1", "Idli", 100, "R1", "A"), DishRef("D2", "Vada", 90, "R1", "A"))
+    assert not align_list_to_reply(d, "Vegetarian or non-vegetarian?")
+    assert d.last_list == ["D1", "D2"]
+
+
+def test_reply_showing_a_subset_narrows_the_list():
+    d = Dialogue()
+    _shown(d, DishRef("D1", "Idli", 100, "R1", "A"), DishRef("D2", "Vada", 90, "R1", "A"), DishRef("D3", "Pongal", 120, "R1", "A"))
+    assert align_list_to_reply(d, "1. Pongal, ₹120\n2. Idli, ₹100")
+    assert resolve(d, interpret("the second one")).target == "D1"

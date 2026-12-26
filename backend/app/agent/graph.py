@@ -158,8 +158,26 @@ def build_graph(
         ctx = _Context(state, diet_known, profile_budget)
         # The brief goes last: the system prompt and the history stay a stable prefix for prompt caching,
         # and the current facts sit closest to the reply.
-        response = await model.ainvoke([SystemMessage(content=system_prompt), *state["messages"], SystemMessage(content=ctx.brief())])
-        return {"messages": [response], "steps": state.get("steps", 0) + 1}
+        # Right after a preview (or a refused place_order) the next step is always the user's yes/no:
+        # without tools the model can only ask, instead of retrying place_order in the same turn.
+        awaiting = _awaiting_confirmation(state["messages"])
+        llm_now = llm if awaiting else model
+        brief = ctx.brief() + ("\n\n" + AWAITING_CONFIRMATION_NOTE if awaiting else "")
+        prompt_msgs = [SystemMessage(content=system_prompt), *state["messages"], SystemMessage(content=brief)]
+        if awaiting:
+            # Not streamed: the reply is checked first, so a premature "order placed" never reaches the user.
+            response = await llm_now.ainvoke(prompt_msgs, config={"tags": [NO_STREAM_TAG]})
+            if isinstance(response, AIMessage) and not response.tool_calls:
+                response = _ensure_confirmation_question(response, state["messages"])
+                get_stream_writer()({"type": "token", "text": _text_of(response.content)})
+        else:
+            response = await llm_now.ainvoke(prompt_msgs)
+        update: dict[str, Any] = {"messages": [response], "steps": state.get("steps", 0) + 1}
+        if isinstance(response, AIMessage) and not response.tool_calls:
+            d = ctx.dialogue
+            if dl.align_list_to_reply(d, _text_of(response.content)):
+                update["dialogue"] = _dialogue_dict(d)
+        return update
 
     async def tools(state: GenieState) -> dict:
         write = get_stream_writer()
@@ -348,6 +366,64 @@ def build_graph(
     g.add_conditional_edges("agent", route, {"tools": "tools", END: END})
     g.add_edge("tools", "agent")
     return g.compile()
+
+
+AWAITING_CONFIRMATION_NOTE = (
+    "The order has NOT been placed. Nothing is ordered until the user says yes in their next message. "
+    "Show the preview (dishes, total, ETA, delivery address) and end with exactly one question: "
+    "'Shall I place this order? (yes/no)'. Never say the order is placed, confirmed or on its way."
+)
+
+
+NO_STREAM_TAG = "genie_nostream"
+_CLAIMS_PLACED = re.compile(
+    r"\b(ordered|order (is |has been )?(placed|confirmed)|has been placed|is placed|on (its|the) way|is coming)\b", re.I
+)
+
+
+def _ensure_confirmation_question(response: AIMessage, messages: list[AnyMessage]) -> AIMessage:
+    """Code-level backstop for the confirmation step: the reply must ask, and must not claim an order."""
+    text = _text_of(response.content).strip()
+    if text and "?" in text and not _CLAIMS_PLACED.search(text):
+        return response
+    summary = ""
+    for m in reversed(messages):
+        if isinstance(m, ToolMessage) and m.name == "preview_order":
+            try:
+                payload = json.loads(_text_of(m.content))
+            except (ValueError, TypeError):
+                break
+            if isinstance(payload, dict) and payload.get("ok"):
+                summary = str((payload.get("result") or {}).get("message", "")).split(" Show this")[0].strip()
+            break
+    fixed = (summary + "\n\n" if summary else "") + "Shall I place this order? (yes/no)"
+    return AIMessage(content=fixed, id=response.id, response_metadata=response.response_metadata, usage_metadata=response.usage_metadata)
+
+
+def _text_of(content: Any) -> str:
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return "".join(p.get("text", "") if isinstance(p, dict) else str(p) for p in content)
+    return ""
+
+
+def _awaiting_confirmation(messages: list[AnyMessage]) -> bool:
+    """The latest tool results include a successful preview or a place_order refused for lack of a yes."""
+    for m in reversed(messages):
+        if not isinstance(m, ToolMessage):
+            break
+        try:
+            payload = json.loads(_text_of(m.content))
+        except (ValueError, TypeError):
+            continue
+        if not isinstance(payload, dict):
+            continue
+        if m.name == "preview_order" and payload.get("ok") is True:
+            return True
+        if m.name == "place_order" and (payload.get("error") or {}).get("code") == "confirmation_required":
+            return True
+    return False
 
 
 def repair_history(messages: list[AnyMessage]) -> list[AnyMessage]:

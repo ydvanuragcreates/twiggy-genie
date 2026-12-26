@@ -19,7 +19,7 @@ from typing import Any
 from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.agent.graph import GUARD_STATE_KEYS, build_graph, repair_history
+from app.agent.graph import GUARD_STATE_KEYS, NO_STREAM_TAG, build_graph, repair_history
 from app.agent.llm import LlmFactory
 from app.agent.prompts import build_system_prompt
 from app.services.favourites import describe_usuals, usual_orders
@@ -116,7 +116,11 @@ async def run_turn(
                 ):
                     if mode == "messages":
                         msg, meta = chunk
-                        if meta.get("langgraph_node") == "agent" and isinstance(msg, AIMessageChunk | AIMessage):
+                        if (
+                            meta.get("langgraph_node") == "agent"
+                            and NO_STREAM_TAG not in (meta.get("tags") or [])
+                            and isinstance(msg, AIMessageChunk | AIMessage)
+                        ):
                             piece = _text(msg.content)
                             if piece:
                                 yield {"type": "token", "text": piece}

@@ -139,6 +139,35 @@ def _remember(d: Dialogue, dishes: list[DishRef], as_list: bool) -> None:
         d.last_list = ids
 
 
+def align_list_to_reply(d: Dialogue, reply: str) -> bool:
+    """Re-order the latest list to the order the reply showed it in.
+
+    The search result lists dishes grouped by restaurant; the reply may show a subset, sorted
+    differently. "The first one" means the first dish the user saw, so the list follows the reply.
+    A line is matched to a dish by name, then by price and restaurant when names repeat.
+    Returns True if the list changed. Leaves it alone when the reply names none of the dishes.
+    """
+    if not d.last_list or not reply:
+        return False
+    pool = [x for x in (d.dish(i) for i in d.last_list) if x]
+    ordered: list[str] = []
+    for line in reply.splitlines():
+        text = line.casefold()
+        found = [x for x in pool if x.dish_id not in ordered and x.name.casefold() in text]
+        if len(found) > 1:
+            by_price = [x for x in found if f"₹{x.price}" in line or f"rs {x.price}" in text]
+            found = by_price or found
+        if len(found) > 1:
+            by_place = [x for x in found if x.restaurant_name.casefold() in text]
+            found = by_place or found
+        if found:
+            ordered.append(found[0].dish_id)
+    if not ordered or ordered == d.last_list:
+        return False
+    d.last_list = ordered
+    return True
+
+
 def observe(d: Dialogue, name: str, args: dict[str, Any], ok: bool, data: dict[str, Any] | None, code: str | None) -> bool:
     """Update the dialogue with one tool outcome. Returns True if the cart changed."""
     if not ok:

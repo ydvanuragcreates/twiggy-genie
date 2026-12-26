@@ -8,7 +8,7 @@ not just what the agent says.
 import json
 import uuid
 
-from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage, ToolMessage
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
 from sqlalchemy import func, select
 
 from app.db.models import Order
@@ -305,3 +305,44 @@ async def test_message_validation(client):
     for body in [{"content": ""}, {"content": "x" * 2001}, {"content": "hi", "user_id": "x"}]:
         r = await client.post(f"/api/conversations/{conv}/messages", headers=auth(token), json=body)
         assert r.status_code == 422
+
+
+def test_after_a_preview_the_next_step_has_no_tools():
+    import json as _json
+
+    from langchain_core.messages import ToolMessage as _TM
+
+    from app.agent.graph import _awaiting_confirmation
+
+    def tm(name, payload):
+        return _TM(content=_json.dumps(payload), tool_call_id="c", name=name)
+
+    ok_preview = tm("preview_order", {"ok": True, "result": {"confirmation_id": "cnf_x"}})
+    refused = tm("place_order", {"ok": False, "error": {"code": "confirmation_required", "message": "..."}})
+    over = tm("preview_order", {"ok": False, "error": {"code": "over_budget", "message": "..."}})
+    search = tm("search_restaurants", {"ok": True, "result": {}})
+    assert _awaiting_confirmation([ok_preview])
+    assert _awaiting_confirmation([refused])
+    assert not _awaiting_confirmation([over])
+    assert not _awaiting_confirmation([search])
+    assert not _awaiting_confirmation([ok_preview, AIMessage(content="Shall I place it?")])
+
+
+def test_confirmation_step_never_claims_an_order():
+    import json as _json
+
+    from langchain_core.messages import ToolMessage as _TM
+
+    from app.agent.graph import _ensure_confirmation_question
+
+    preview = _TM(
+        content=_json.dumps({"ok": True, "result": {"message": "Order from A: 1 x Idli. Total ₹120, ETA about 20 min. Show this to the user."}}),
+        tool_call_id="c",
+        name="preview_order",
+    )
+    bad = _ensure_confirmation_question(AIMessage(content="Ordered **Idli**, arriving in 20 min."), [preview])
+    assert bad.content == "Order from A: 1 x Idli. Total ₹120, ETA about 20 min.\n\nShall I place this order? (yes/no)"
+    no_question = _ensure_confirmation_question(AIMessage(content="Here is your preview."), [preview])
+    assert no_question.content.endswith("Shall I place this order? (yes/no)")
+    good = AIMessage(content="1 x Idli, ₹120, about 20 min. Shall I place this order? (yes/no)")
+    assert _ensure_confirmation_question(good, [preview]) is good
