@@ -447,12 +447,12 @@ restores the transcript.
 ## Evaluation (Phase 10)
 
 `backend/scripts/eval_genie.py` drives Genie over HTTP/SSE exactly as the web app does, one fresh
-`/api/eval/token` user per intent, with a rule-based simulated user (see README "Evaluation").
+`/api/eval/token` user per intent, with a rule-based simulated user (see [docs/EVALUATION.md](docs/EVALUATION.md)).
 The scorer is independent of the agent: it reads placed orders back from the orders API and checks
 them against the raw dataset file (`data/raw/dishes.json`), not the database the agent used, and it
 checks every `place_order` call against the preceding user messages. Its own logic is covered by
 `backend/tests/test_eval_scoring.py`, which feeds it synthetic episodes containing each kind of
 violation. Results: 38/40 in each of three runs before the state machine, 39/40 in the current version, all with
 gpt-5.4-mini and 0 constraint violations; the remaining failure is a request the dataset can't satisfy
-(README has the details). Multi-turn behaviour is tested in `backend/tests/test_multiturn.py`
+([docs/EVALUATION.md](docs/EVALUATION.md) has the details). Multi-turn behaviour is tested in `backend/tests/test_multiturn.py`
 (20 conversations against the real API, MCP server and database, with a scripted LLM).
